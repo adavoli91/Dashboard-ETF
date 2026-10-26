@@ -43,8 +43,14 @@ class DashboardPAC:
             df: Dataframe con la colonna aggiuntiva 'Prezzo medio di carico'.
         """
         df = df.copy()
-        pmc = (df['Quote']*df['Prezzo']).cumsum()/df['Quote'].cumsum()
-        df['Prezzo medio di carico'] = pmc
+        quote_tot, pmc, lista_pmc = 0, float('nan'), []
+        for prezzo, quote in zip(df['Prezzo'], df['Quote']):
+            # solo gli acquisti modificano il prezzo medio di carico
+            if quote > 0:
+                pmc = (pmc*quote_tot + prezzo*quote)/(quote_tot + quote) if quote_tot > 0 else prezzo
+            quote_tot += quote
+            lista_pmc.append(pmc)
+        df['Prezzo medio di carico'] = lista_pmc
         #
         return df
 
@@ -116,8 +122,8 @@ class DashboardPAC:
             tick = yq.Ticker(ticker)
             df_temp = tick.history(period = 'max').reset_index()
             df_temp['date'] = pd.to_datetime(df_temp['date'].astype(str).str.split(' ').str[0])
-            df_temp = df_temp.set_index('date')['close'].loc[df_vers_piv.index.min():]
-            df_temp = pd.DataFrame(df_temp).rename(columns = {'close': df_leg.loc[df_leg['Ticker'] == ticker, 'ISIN'].values[0]})
+            df_temp = df_temp.set_index('date')['adjclose'].loc[df_vers_piv.index.min():]
+            df_temp = pd.DataFrame(df_temp).rename(columns = {'adjclose': df_leg.loc[df_leg['Ticker'] == ticker, 'ISIN'].values[0]})
             df_hist.append(df_temp)
         df_hist = pd.concat(df_hist, axis = 1)
         df_hist.columns = pd.MultiIndex.from_product((['Prezzo'], df_hist.columns))
