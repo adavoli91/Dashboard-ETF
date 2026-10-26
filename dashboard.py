@@ -54,6 +54,21 @@ class DashboardPAC:
         #
         return df
 
+    def nascondi_dopo_chiusura(self, serie: pd.Series, quote_cum: pd.Series) -> pd.Series:
+        '''
+        Funzione per nascondere i valori di uno strumento dopo la data in cui la posizione è stata chiusa.
+
+        Args:
+            serie: Serie da mascherare.
+            quote_cum: Serie delle quote cumulate dello strumento, con lo stesso indice di 'serie'.
+
+        Returns:
+            serie: Serie con NaN dopo la data di chiusura della posizione.
+        '''
+        # chiuso = quote a 0 anche nella data precedente, dopo almeno un acquisto
+        chiuso = (quote_cum == 0) & (quote_cum.shift(1) == 0) & (quote_cum.cummax() > 0)
+        return serie.mask(chiuso)
+
     def leggi_dati_legenda(self) -> None:
         '''
         Funzione per leggere il dataframe che contiene la legenda degli ETF.
@@ -186,6 +201,8 @@ class DashboardPAC:
         df_rend = self.df_rend.copy()
         ticks = self.ticks.copy()
         ticktext = self.ticktext.copy()
+        # quote cumulate per ogni giorno
+        quote_cum = self.df_vers_piv['Quote cumulate'].reindex(df_rend.index).ffill()
         #
         dict_colori = {0: 'red', 1: 'blue', 2: 'yellow', 3: 'purple', 4: 'cyan',  5: 'magenta', 6: 'orange'}
         #
@@ -194,7 +211,8 @@ class DashboardPAC:
                                        xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
         for i, etf in enumerate(self.list_etf):
-            figure.add_trace(go.Scatter(x = df_rend.index, y = df_rend['Rendimento', etf], name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})",
+            figure.add_trace(go.Scatter(x = df_rend.index, y = self.nascondi_dopo_chiusura(df_rend['Rendimento', etf], quote_cum[etf]),
+                                        name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})",
                                         line_color = dict_colori[i]))
         figure.add_trace(go.Scatter(x = df_rend.index, y = df_rend['Rendimento', 'Totale'], name = 'Totale', line_color = 'lime'))
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
@@ -220,7 +238,7 @@ class DashboardPAC:
                                        xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Controvalore portafoglio [€]', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
         for i, etf in enumerate(self.list_etf):
-            figure.add_trace(go.Scatter(x = df_vers_piv.index, y = df_vers_piv['Controvalore cumulato', etf],
+            figure.add_trace(go.Scatter(x = df_vers_piv.index, y = self.nascondi_dopo_chiusura(df_vers_piv['Controvalore cumulato', etf], df_vers_piv['Quote cumulate', etf]),
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
         figure.add_trace(go.Scatter(x = df_vers_piv.index, y = df_vers_piv['Controvalore cumulato'].sum(axis = 1), name = 'Totale', line_color = 'lime'))
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
@@ -246,7 +264,9 @@ class DashboardPAC:
                                        xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Composizione portafoglio (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
         for i, etf in enumerate(df_vers_piv.columns.levels[1]):
-            figure.add_trace(go.Scatter(x = df_vers_piv.index, y = 100*df_vers_piv['Controvalore cumulato', etf]/df_vers_piv['Controvalore cumulato'].sum(axis = 1),
+            figure.add_trace(go.Scatter(x = df_vers_piv.index,
+                                        y = self.nascondi_dopo_chiusura(100*df_vers_piv['Controvalore cumulato', etf]/df_vers_piv['Controvalore cumulato'].sum(axis = 1),
+                                                                        df_vers_piv['Quote cumulate', etf]),
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
         st.plotly_chart(figure)
