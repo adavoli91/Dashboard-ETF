@@ -615,13 +615,13 @@ class DashboardLazy:
         # DD medio esclusi gli zeri
         dd_medio = dd[dd < 0].mean()
         #
-        df_sintesi = pd.DataFrame({'': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
+        df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
                                                   'DD medio', 'DD massimo', 'Tempo di recupero massimo', 'Tempo di recupero medio', 'Anni trascorsi'],
                                    'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
                                               f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{volatilita:.1f}%', f'{dd.iloc[-1]*100:.1f}% ({t_ultimo_picco} giorni)',
                                               f'{dd_medio*100:.1f}%', f'{dd.min()*100:.1f}% ({dd.idxmin().strftime("%Y-%m-%d")})',
                                               f'{t_rec_max} giorni', f'{t_rec_med:.0f} giorni', f'{df_contr_hist.index[[0, -1]].diff().dropna().days[0]/365.25:.1f}']})
-        st.table(df_sintesi.set_index(''))
+        st.table(df_sintesi.set_index('Indicatore').rename_axis(None))
 
     def grafico_rendimento(self) -> None:
         '''
