@@ -287,7 +287,7 @@ class DashboardPAC:
         #
         dict_colori = {0: 'red', 1: 'blue', 2: 'yellow', 3: 'purple', 4: 'cyan',  5: 'magenta', 6: 'orange'}
         #
-        figure = make_subplots(rows = 2, cols = 1, shared_xaxes = True, vertical_spacing = 0, row_heights = [0.67, 0.33])
+        figure = make_subplots(rows = 2, cols = 1, shared_xaxes = True, vertical_spacing = 0.03, row_heights = [0.67, 0.33])
         figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, width = 1000,
                                        xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Rendimento (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
