@@ -292,7 +292,7 @@ class DashboardPAC:
                                        xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Rendimento (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis2 = {'title': {'text': 'DD portafoglio (%)', 'font': {'size': 20, 'color': 'white'}},
-                                                 'tickfont': {'size': 16, 'color': 'lime'}, 'range': [dd.min()*100*1.05, 0], 'zeroline': False,
+                                                 'tickfont': {'size': 16, 'color': 'white'}, 'range': [dd.min()*100*1.05, 0], 'zeroline': False,
                                                  'tickvals': list(range(int(dd.min()*100)//5*5, 0, 5))}))
         for i, etf in enumerate(self.list_etf):
             figure.add_trace(go.Scatter(x = df_rend.index, y = self.nascondi_dopo_chiusura(df_rend['Rendimento', etf], quote_cum[etf]),
