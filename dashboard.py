@@ -744,7 +744,7 @@ class DashboardLazy:
             # ottieni tick per grafici
             self.tick_plot()
             st.header('Sintesi')
-            self.riquadri_kpi()
+            self.tabella_sintesi()
             # produci grafici
             st.header('Rendimento del portafoglio')
             self.grafico_rendimento()
