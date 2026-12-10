@@ -611,7 +611,7 @@ class DashboardLazy:
         t_rec_max = max(t_rec_max, t_ultimo_picco)
         # tempo di recuper medio
         t_rec_med = dd.groupby((dd >= 0).cumsum()).idxmin() - dd.groupby((dd >= 0).cumsum()).idxmax()
-        t_rec_med = t_rec_med[t_rec_med.dt.days > 0].mean().dt.days
+        t_rec_med = t_rec_med[t_rec_med.dt.days > 0].dt.days.mean()
         # DD medio esclusi gli zeri
         dd_medio = dd[dd < 0].mean()
         #
