@@ -478,7 +478,7 @@ class DashboardLazy:
         df_hist = self.df_hist.copy()
         df_contr_hist = self.df_contr_hist.copy()
         dd = self.dd
-        twr = self.twr
+        rend = self.rend
         ticks = self.ticks.copy()
         ticktext = self.ticktext.copy()
         #
@@ -495,7 +495,7 @@ class DashboardLazy:
                                               'tickvals': list(range(int(dd.min()*100)//2*2, 0, 2))}))
         figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*df_pesi_hist*100).sum(axis = 1), line_color = 'white',
                                     name = 'Su prezzo di carico'), row = 1, col = 1)
-        figure.add_trace(go.Scatter(x = twr.index, y = (twr - 1)*100, line = {'color': 'gold', 'dash': 'dot'},
+        figure.add_trace(go.Scatter(x = rend.index, y = (rend - 1)*100, line = {'color': 'gold', 'dash': 'dot'},
                                     name = 'Time-weighted'), row = 1, col = 1)
         figure.add_trace(go.Scatter(x = df_contr_hist.index, y = df_contr_hist.sum(axis = 1), line_color = 'red', yaxis = 'y2', opacity = 0.5,
                                     showlegend = False), row = 1, col = 1, secondary_y = True)
@@ -640,7 +640,7 @@ class DashboardLazy:
         col[1].metric('Capitale investito', euro(capitale))
         col[2].metric('Plusvalenza', euro(plusvalenza), delta = perc(rendimento))
         col = st.columns(4)
-        col[0].metric('CAGR (TWR)', perc(cagr))
+        col[0].metric('CAGR (rend)', perc(cagr))
         col[1].metric('Volatilità annua', perc(volatilita))
         col[2].metric('DD attuale', perc(dd.iloc[-1]*100))
         col[3].metric('DD massimo', perc(dd.min()*100))
