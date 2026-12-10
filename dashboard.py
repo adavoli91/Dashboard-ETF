@@ -655,15 +655,22 @@ class DashboardLazy:
         flussi = pd.concat((flussi[flussi != 0], pd.Series({df_contr_hist.index[-1]: controvalore}))).groupby(level = 0).sum()
         tir = self.calcola_tir(flussi)*100
         # volatilità annua
-        volatilita = rend.pct_change().std()*252**0.5*100
+        volatilita = rend.pct_change().std()*np.sqrt(252)*100
+        # tempo di recupero massimo
+        t_rec = int(dd.index[np.where(dd >= 0)[0]].diff().days.max())
+        t_ultimo_picco = int((dd.index[-1] - dd[dd >= 0].index[-1]).days)
+        t_rec = max(t_rec, t_ultimo_picco)
+        # DD medio esclusi gli zeri
+        dd_medio = dd[dd < 0].mean()*100
         # formattazione
         euro = lambda x: f"{x:,.0f} €".replace(',', '.')
         perc = lambda x: f"{x:.2f}%".replace('.', ',')
         #
-        df_sintesi = pd.DataFrame({'Categoria': ['Valore', 'Valore', 'Valore', 'Valore', 'Performance', 'Rischio', 'Rischio', 'Rischio'],
-                                   'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR annuo', 'Volatilità annua', 'DD attuale', 'DD massimo'],
-                                   'Valore': [euro(controvalore), euro(capitale), euro(guadagno), perc(guadagno_perc), perc(tir),
-                                              perc(volatilita), perc(dd.iloc[-1]*100), perc(dd.min()*100)]})
+        df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
+                                                  'DD medio', 'DD massimo', 'Tempo di recupero massimo'],
+                                   'Valore': [f'{controvalore:.2f} €', f'{capitale:.2f} €', f'{guadagno:.2f} €', f'{guadagno_perc:.2f}%', f'{tir:.1f}%',
+                                              f'{volatilita:.2f}%', f'{dd.iloc[-1]*100:.1f}%', f'{dd_medio*100:.1f}%', f'{dd_min*100:.1f}%',
+                                              f'{t_rec} giorni' + ('' if t_ultimo_picco != t_rec else ' (in corso)')]})
         st.dataframe(df_sintesi, hide_index = True)
 
     def grafico_guadagno_etf(self) -> None:
@@ -750,7 +757,7 @@ class DashboardLazy:
             self.grafico_rendimento()
             st.header('Rendimento degli strumenti in portafoglio')
             self.grafico_rendimento_etf()
-            st.header('guadagno degli strumenti in portafoglio')
+            st.header('Guadagno degli strumenti in portafoglio')
             self.grafico_guadagno_etf()
             st.header('Allocazione per strumento del portafoglio')
             self.grafico_allocazione()
