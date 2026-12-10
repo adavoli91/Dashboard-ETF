@@ -162,16 +162,43 @@ class DashboardPAC:
             df_rend['Peso', ticker] = df_rend['Controvalore cumulato', ticker]/df_rend['Controvalore cumulato'].sum(axis = 1)
         df_rend = df_rend.drop('Controvalore cumulato', axis = 1)
         # aggiungi prezzi storici
-        df_rend = pd.concat((df_hist, df_rend), axis = 1)
+        df_rend = pd.concat((df_hist, df_rend), axis = 1).sort_index()                       # <- sort_index
         #
+        df_rend['Prezzo'] = df_rend['Prezzo'].ffill()                                         # <- nuovo: prezzo mancante = ultimo disponibile
         df_rend['Peso'] = df_rend['Peso'].ffill()
         df_rend['Prezzo medio di carico'] = df_rend['Prezzo medio di carico'].ffill()
         # calcola rendimento
         for ticker in df_rend.columns.levels[1]:
             df_rend['Rendimento', ticker] = (df_rend['Prezzo', ticker] - df_rend['Prezzo medio di carico', ticker])/df_rend['Prezzo medio di carico', ticker]*100
-        df_rend['Rendimento', 'Totale'] = (df_rend['Rendimento']*df_rend['Peso']).sum(axis = 1)
+        df_rend['Rendimento', 'Totale'] = (df_rend['Rendimento']*df_rend['Peso']).sum(axis = 1, min_count = 1)   # <- min_count
+        # quote possedute e valore di mercato giornalieri                                     # <- nuovo
+        df_quote = df_vers_piv['Quote cumulate'].reindex(df_rend.index).ffill().fillna(0)
+        for ticker in df_quote.columns:
+            df_rend['Quote cumulate', ticker] = df_quote[ticker]
+            df_rend['Valore', ticker] = df_rend['Prezzo', ticker]*df_quote[ticker]
         #
         self.df_rend = df_rend
+
+    def calcola_dd_portafoglio(self) -> None:
+        '''
+        Funzione per calolare il DD del portafoglio nel corso del tempo.
+
+        Args: None.
+
+        Returns: None.
+        '''
+        df_prezzi = self.df_rend['Prezzo']
+        df_quote = self.df_rend['Quote cumulate']
+        # rendimento rispetto al giorno precedente, con le quote del giorno precedente
+        valore_attuale = (df_prezzi*df_quote.shift(1)).sum(axis = 1)
+        valore_prec = (df_prezzi.shift(1)*df_quote.shift(1)).sum(axis = 1)
+        # rendimento giornaliero
+        rend = (valore_attuale - valore_prec)/valore_prec
+        # rendimento cumulato
+        rend = (1 + rend).cumprod()
+        self.rend = rend
+        # DD
+        self.dd = ((rend - rend.cummax())/rend.cummax())
 
     def tick_plot(self) -> None:
         '''
@@ -190,6 +217,58 @@ class DashboardPAC:
         self.ticks = ticks
         self.ticktext = ticktext
 
+    def calcola_tir(self, flussi: pd.Series) -> float:
+        '''
+        Funzione per calcolare il tasso interno di rendimento (TIR) annuo di una serie di flussi di cassa.
+
+        Args:
+            flussi: Serie dei flussi di cassa (negativi gli esborsi, positivi gli incassi), con le date come indice.
+
+        Returns:
+            tir: TIR annuo.
+        '''
+        anni = ((flussi.index - flussi.index[0]).days/365.25).to_numpy()
+        van = lambda r: (flussi.to_numpy()/(1 + r)**anni).sum()
+        # bisezione: il VAN decresce al crescere del tasso
+        r_min, r_max = -0.99, 10
+        for _ in range(200):
+            tir = (r_min + r_max)/2
+            if van(tir) > 0:
+                r_min = tir
+            else:
+                r_max = tir
+        return tir
+
+    def tabella_sintesi(self) -> None:
+        '''
+        Funzione per mostrare la tabella di sintesi del portafoglio.
+
+        Args: None.
+
+        Returns: None.
+        '''
+        df_vers = self.df_vers.copy()
+        df_vers_piv = self.df_vers_piv.copy()
+        df_rend = self.df_rend.copy()
+        dd = self.dd.copy()
+        # valori all'ultima data
+        controvalore = df_rend['Valore'].iloc[-1].sum()
+        capitale = df_vers_piv['Controvalore cumulato'].iloc[-1].sum()
+        guadagno = controvalore - capitale
+        guadagno_perc = guadagno/capitale*100
+        # flussi di cassa: acquisti negativi, vendite positive, controvalore finale positivo
+        flussi = -df_vers['Controvalore'].groupby(level = 0).sum()
+        flussi = pd.concat((flussi, pd.Series({df_rend.index[-1]: controvalore}))).groupby(level = 0).sum()
+        tir = self.calcola_tir(flussi)*100
+        # giorni dall'ultimo picco
+        t_ultimo_picco = int((dd.index[-1] - dd[dd >= 0].index[-1]).days)
+        #
+        df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'DD attuale', 'DD massimo', 'Anni trascorsi'],
+                                   'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
+                                              f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{dd.iloc[-1]*100:.1f}% ({t_ultimo_picco} giorni)', f'{dd.min()*100:.1f}%',
+                                              f'{(df_rend.index[-1] - df_rend.index[0]).days/365.25:.1f}']})
+        st.dataframe(df_sintesi, hide_index = True)
+
     def grafico_rendimenti(self) -> None:
         '''
         Funzione per fare il grafico dei rendimenti.
@@ -200,6 +279,7 @@ class DashboardPAC:
         '''
         df_leg = self.df_leg.copy()
         df_rend = self.df_rend.copy()
+        dd = self.dd
         ticks = self.ticks.copy()
         ticktext = self.ticktext.copy()
         # quote cumulate per ogni giorno
@@ -207,15 +287,18 @@ class DashboardPAC:
         #
         dict_colori = {0: 'red', 1: 'blue', 2: 'yellow', 3: 'purple', 4: 'cyan',  5: 'magenta', 6: 'orange'}
         #
-        figure = go.Figure()
+        figure = make_subplots(rows = 2, cols = 1, shared_xaxes = True, vertical_spacing = 0, row_heights = [0.67, 0.33])
         figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, width = 1000,
-                                       xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
-                                       yaxis = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
+                                       xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
+                                       yaxis = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
+                                       yaxis2 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'},
+                                                 'range': [dd.min()*100*1.05, 0], 'zeroline': False, 'tickvals': list(range(int(dd.min()*100)//5*5, 0, 5))}))
         for i, etf in enumerate(self.list_etf):
             figure.add_trace(go.Scatter(x = df_rend.index, y = self.nascondi_dopo_chiusura(df_rend['Rendimento', etf], quote_cum[etf]),
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})",
-                                        line_color = dict_colori[i]))
-        figure.add_trace(go.Scatter(x = df_rend.index, y = df_rend['Rendimento', 'Totale'], name = 'Totale', line_color = 'lime'))
+                                        line_color = dict_colori[i], opacity = 0.5), row = 1, col = 1)
+        figure.add_trace(go.Scatter(x = df_rend.index, y = df_rend['Rendimento', 'Totale'], name = 'Totale', line_color = 'lime'), row = 1, col = 1)
+        figure.add_trace(go.Scatter(x = dd.index, y = dd*100, line_color = 'lime', showlegend = False), row = 2, col = 1)
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
         st.plotly_chart(figure)
 
@@ -228,9 +311,11 @@ class DashboardPAC:
         Returns: None.
         '''
         df_leg = self.df_leg.copy()
-        df_vers_piv = self.df_vers_piv.copy()
+        df_rend = self.df_rend.copy()
         ticks = self.ticks.copy()
         ticktext = self.ticktext.copy()
+        # capitale investito per ogni giorno
+        capitale = self.df_vers_piv['Controvalore cumulato'].reindex(df_rend.index).ffill().fillna(0)
         #
         dict_colori = {0: 'red', 1: 'blue', 2: 'yellow', 3: 'purple', 4: 'cyan',  5: 'magenta', 6: 'orange'}
         #
@@ -239,9 +324,10 @@ class DashboardPAC:
                                        xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Controvalore portafoglio [€]', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
         for i, etf in enumerate(self.list_etf):
-            figure.add_trace(go.Scatter(x = df_vers_piv.index, y = self.nascondi_dopo_chiusura(df_vers_piv['Controvalore cumulato', etf], df_vers_piv['Quote cumulate', etf]),
+            figure.add_trace(go.Scatter(x = df_rend.index, y = self.nascondi_dopo_chiusura(df_rend['Valore', etf], df_rend['Quote cumulate', etf]),
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
-        figure.add_trace(go.Scatter(x = df_vers_piv.index, y = df_vers_piv['Controvalore cumulato'].sum(axis = 1), name = 'Totale', line_color = 'lime'))
+        figure.add_trace(go.Scatter(x = df_rend.index, y = df_rend['Valore'].sum(axis = 1), name = 'Totale', line_color = 'lime'))
+        figure.add_trace(go.Scatter(x = df_rend.index, y = capitale.sum(axis = 1), name = 'Capitale investito', line = {'color': 'white', 'dash': 'dash'}))
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
         st.plotly_chart(figure)
 
@@ -264,10 +350,10 @@ class DashboardPAC:
         figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, width = 1000,
                                        xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Composizione portafoglio (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
-        for i, etf in enumerate(df_vers_piv.columns.levels[1]):
-            figure.add_trace(go.Scatter(x = df_vers_piv.index,
-                                        y = self.nascondi_dopo_chiusura(100*df_vers_piv['Controvalore cumulato', etf]/df_vers_piv['Controvalore cumulato'].sum(axis = 1),
-                                                                        df_vers_piv['Quote cumulate', etf]),
+        for i, etf in enumerate(self.list_etf):
+            figure.add_trace(go.Scatter(x = self.df_rend.index,
+                                        y = self.nascondi_dopo_chiusura(100*self.df_rend['Valore', etf]/self.df_rend['Valore'].sum(axis = 1),
+                                                                        self.df_rend['Quote cumulate', etf]),
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
         st.plotly_chart(figure)
@@ -319,6 +405,8 @@ class DashboardPAC:
             self.calcola_rendimenti()
             # ottieni tick per grafici
             self.tick_plot()
+            st.header('Sintesi')
+            self.tabella_sintesi()
             # produci grafici
             st.header('Rendimento del portafoglio')
             self.grafico_rendimenti()
@@ -523,10 +611,11 @@ class DashboardLazy:
         dd_medio = dd[dd < 0].mean()
         #
         df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
-                                                  'DD medio', 'DD massimo', 'Tempo di recupero massimo'],
+                                                  'DD medio', 'DD massimo', 'Tempo di recupero massimo', 'Anni trascorsi'],
                                    'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
-                                              f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{volatilita:.1f}%', f'{dd.iloc[-1]*100:.1f}%', f'{dd_medio*100:.1f}%',
-                                              f'{dd.min()*100:.1f}%', f'{t_rec} giorni' + ('' if t_ultimo_picco != t_rec else ' (in corso)')]})
+                                              f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{volatilita:.1f}%', f'{dd.iloc[-1]*100:.1f}% ({t_ultimo_picco} giorni)',
+                                              f'{dd_medio*100:.1f}%', f'{dd.min()*100:.1f}%', f'{t_rec} giorni',
+                                              f'{df_contr_hist.index[[0, -1]].diff().dropna().days[0]/365.25:.1f}']})
         st.dataframe(df_sintesi, hide_index = True)
 
     def grafico_rendimento(self) -> None:
