@@ -624,7 +624,7 @@ class DashboardLazy:
         # st.table(df_sintesi.set_index(''))
         col, _ = st.columns([1, 2])
         with col:
-            st.table(df_sintesi.set_index('Indicatore').rename_axis(None))
+            st.table(df_sintesi.set_index(''))
 
     def grafico_rendimento(self) -> None:
         '''
