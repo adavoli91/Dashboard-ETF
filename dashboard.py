@@ -606,17 +606,20 @@ class DashboardLazy:
         # volatilità annua
         volatilita = rend.pct_change().std()*np.sqrt(252)*100
         # tempo di recupero massimo
-        t_rec = int(dd.index[np.where(dd >= 0)[0]].diff().days.max())
+        t_rec_max = int(dd.index[np.where(dd >= 0)[0]].diff().days.max())
         t_ultimo_picco = int((dd.index[-1] - dd[dd >= 0].index[-1]).days)
-        t_rec = max(t_rec, t_ultimo_picco)
+        t_rec_max = max(t_rec_max, t_ultimo_picco)
+        # tempo di recuper medio
+        t_rec_med = dd.groupby((dd >= 0).cumsum()).idxmin() - dd.groupby((dd >= 0).cumsum()).idxmax()
+        t_rec_med = t_rec_med[t_rec_med.dt.days > 0].mean()
         # DD medio esclusi gli zeri
         dd_medio = dd[dd < 0].mean()
         #
         df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
-                                                  'DD medio', 'DD massimo', 'Tempo di recupero massimo', 'Anni trascorsi'],
+                                                  'DD medio', 'DD massimo', 'Tempo di recupero massimo', 'Tempo di recupero medio', 'Anni trascorsi'],
                                    'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
                                               f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{volatilita:.1f}%', f'{dd.iloc[-1]*100:.1f}% ({t_ultimo_picco} giorni)',
-                                              f'{dd_medio*100:.1f}%', f'{dd.min()*100:.1f}%', f'{t_rec} giorni',
+                                              f'{dd_medio*100:.1f}%', f'{dd.min()*100:.1f}%', f'{t_rec_max} giorni', f'{t_rec_med} giorni',
                                               f'{df_contr_hist.index[[0, -1]].diff().dropna().days[0]/365.25:.1f}']})
         st.dataframe(df_sintesi, hide_index = True)
 
