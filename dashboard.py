@@ -291,8 +291,9 @@ class DashboardPAC:
         figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, width = 1000,
                                        xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
-                                       yaxis2 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'},
-                                                 'range': [dd.min()*100*1.05, 0], 'zeroline': False, 'tickvals': list(range(int(dd.min()*100)//5*5, 0, 5))}))
+                                       yaxis2 = {'title': {'text': 'DD portafoglio (%)', 'font': {'size': 20, 'color': 'lime'}},
+                                                 'tickfont': {'size': 16, 'color': 'lime'}, 'range': [dd.min()*100*1.05, 0], 'zeroline': False,
+                                                 'tickvals': list(range(int(dd.min()*100)//5*5, 0, 5))}))
         for i, etf in enumerate(self.list_etf):
             figure.add_trace(go.Scatter(x = df_rend.index, y = self.nascondi_dopo_chiusura(df_rend['Rendimento', etf], quote_cum[etf]),
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})",
@@ -642,7 +643,8 @@ class DashboardLazy:
                                                'tickfont': {'size': 16, 'color': 'lime'}},
                                        yaxis2 = {'title': {'text': 'Controvalore portafoglio [€]', 'font': {'size': 20, 'color': 'rgba(255, 0, 0, 0.5)'}},
                                                'tickfont': {'size': 16, 'color': 'rgba(255, 0, 0, 0.5)'}, 'overlaying': 'y', 'side': 'right', 'showgrid': False},
-                                       yaxis3 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'},
+                                       yaxis3 = {'title': {'text': 'DD portafoglio (%)', 'font': {'size': 20, 'color': 'lime'}},
+                                                 'tickfont': {'size': 16, 'color': 'lime'},
                                                'range': [dd.min()*100*1.05, 0], 'zeroline': False, 'tickvals': list(range(int(dd.min()*100)//2*2, 0, 2))}))
         figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*df_pesi_hist*100).sum(axis = 1), line_color = 'lime'),
                          row = 1, col = 1)
