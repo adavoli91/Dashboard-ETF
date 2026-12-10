@@ -444,6 +444,7 @@ class DashboardLazy:
         rend = (valore_attuale - valore_prec)/valore_prec
         # rendimento cumulato
         rend = (1 + rend).cumprod()
+        self.rend = rend
         # DD
         self.dd = ((rend - rend.cummax())/rend.cummax())
 
@@ -599,6 +600,42 @@ class DashboardLazy:
                                     colorscale = 'Spectral_r', zmin = -1, zmax = 1,
                                     colorbar = {'title': {'text': 'Correlazione', 'font': {'size': 16}}, 'tickfont': {'size': 14}}, xgap = 1, ygap = 1))
         st.plotly_chart(figure)
+
+    def riquadri_kpi(self) -> None:
+        '''
+        Funzione per mostrare i principali indicatori del portafoglio.
+
+        Args: None.
+
+        Returns: None.
+        '''
+        df_contr_hist = self.df_contr_hist.copy()
+        df_pmc_hist = self.df_pmc_hist.copy()
+        df_comp_hist = self.df_comp_hist.copy()
+        dd = self.dd.copy()
+        twr = self.twr.copy()
+        # valori all'ultima data
+        controvalore = df_contr_hist.iloc[-1].sum()
+        capitale = (df_pmc_hist*df_comp_hist).iloc[-1].sum()
+        plusvalenza = controvalore - capitale
+        rendimento = plusvalenza/capitale*100
+        # indicatori time-weighted
+        anni = (twr.index[-1] - twr.index[0]).days/365.25
+        cagr = (twr.iloc[-1]**(1/anni) - 1)*100
+        volatilita = twr.pct_change().std()*252**0.5*100
+        # formattazione
+        euro = lambda x: f"{x:,.0f} €".replace(',', '.')
+        perc = lambda x: f"{x:.2f}%".replace('.', ',')
+        #
+        col = st.columns(3)
+        col[0].metric('Controvalore', euro(controvalore))
+        col[1].metric('Capitale investito', euro(capitale))
+        col[2].metric('Plusvalenza', euro(plusvalenza), delta = perc(rendimento))
+        col = st.columns(4)
+        col[0].metric('CAGR (TWR)', perc(cagr))
+        col[1].metric('Volatilità annua', perc(volatilita))
+        col[2].metric('DD attuale', perc(dd.iloc[-1]*100))
+        col[3].metric('DD massimo', perc(dd.min()*100))
     
     def main(self) -> None:
         '''
@@ -651,6 +688,8 @@ class DashboardLazy:
             self.calcola_dd_portafoglio()
             # ottieni tick per grafici
             self.tick_plot()
+            st.header('Sintesi')
+            self.riquadri_kpi()
             # produci grafici
             st.header('Rendimento del portafoglio')
             self.grafico_rendimento()
