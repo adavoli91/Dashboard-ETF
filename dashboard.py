@@ -643,7 +643,7 @@ class DashboardLazy:
         df_pmc_hist = self.df_pmc_hist.copy()
         df_comp_hist = self.df_comp_hist.copy()
         dd = self.dd.copy()
-        twr = self.twr.copy()
+        rend = self.rend.copy()
         # valori all'ultima data
         controvalore = df_contr_hist.iloc[-1].sum()
         capitale = (df_pmc_hist*df_comp_hist).iloc[-1].sum()
@@ -655,7 +655,7 @@ class DashboardLazy:
         flussi = pd.concat((flussi[flussi != 0], pd.Series({df_contr_hist.index[-1]: controvalore}))).groupby(level = 0).sum()
         tir = self.calcola_tir(flussi)*100
         # volatilità annua
-        volatilita = twr.pct_change().std()*252**0.5*100
+        volatilita = rend.pct_change().std()*252**0.5*100
         # formattazione
         euro = lambda x: f"{x:,.0f} €".replace(',', '.')
         perc = lambda x: f"{x:.2f}%".replace('.', ',')
