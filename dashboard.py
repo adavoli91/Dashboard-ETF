@@ -287,12 +287,12 @@ class DashboardPAC:
         #
         dict_colori = {0: 'red', 1: 'blue', 2: 'yellow', 3: 'purple', 4: 'cyan',  5: 'magenta', 6: 'orange'}
         #
-        figure = make_subplots(rows = 2, cols = 1, shared_xaxes = True, vertical_spacing = 0.03, row_heights = [0.67, 0.33])
+        figure = make_subplots(rows = 2, cols = 1, shared_xaxes = True, vertical_spacing = 0.05, row_heights = [0.67, 0.33])
         figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, width = 1000,
                                        xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Rendimento (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis2 = {'title': {'text': 'DD portafoglio (%)', 'font': {'size': 20, 'color': 'white'}},
-                                                 'tickfont': {'size': 16, 'color': 'white'}, 'range': [dd.min()*100*1.05, 0], 'zeroline': False,
+                                                 'tickfont': {'size': 16, 'color': 'white'}, 'dtick': 5, 'range': [dd.min()*100*1.05, 0], 'zeroline': False,
                                                  'tickvals': list(range(int(dd.min()*100)//5*5, 0, 5))}))
         for i, etf in enumerate(self.list_etf):
             figure.add_trace(go.Scatter(x = df_rend.index, y = self.nascondi_dopo_chiusura(df_rend['Rendimento', etf], quote_cum[etf]),
@@ -300,7 +300,7 @@ class DashboardPAC:
                                         line_color = dict_colori[i], opacity = 0.5), row = 1, col = 1)
         figure.add_trace(go.Scatter(x = df_rend.index, y = df_rend['Rendimento', 'Totale'], name = 'Totale', line_color = 'lime'), row = 1, col = 1)
         figure.add_trace(go.Scatter(x = dd.index, y = dd*100, line_color = 'lime', showlegend = False), row = 2, col = 1)
-        figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         st.plotly_chart(figure)
 
     def grafico_controvalore(self) -> None:
@@ -329,7 +329,7 @@ class DashboardPAC:
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
         figure.add_trace(go.Scatter(x = df_rend.index, y = df_rend['Valore'].sum(axis = 1), name = 'Totale', line_color = 'lime'))
         figure.add_trace(go.Scatter(x = df_rend.index, y = capitale.sum(axis = 1), name = 'Capitale investito', line = {'color': 'white', 'dash': 'dash'}))
-        figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         st.plotly_chart(figure)
 
     def grafico_composizione_portf(self) -> None:
@@ -356,7 +356,7 @@ class DashboardPAC:
                                         y = self.nascondi_dopo_chiusura(100*self.df_rend['Valore', etf]/self.df_rend['Valore'].sum(axis = 1),
                                                                         self.df_rend['Quote cumulate', etf]),
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
-        figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         st.plotly_chart(figure)
     
     def main(self) -> None:
@@ -679,7 +679,7 @@ class DashboardLazy:
         for i, etf in enumerate(self.list_etf):
             figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*100)[etf],
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
-        figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         st.plotly_chart(figure)
 
     def grafico_guadagno_etf(self) -> None:
@@ -732,7 +732,7 @@ class DashboardLazy:
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})",
                                         line_color = get_rgba(colore = dict_colori[i], trasparenza = 0.5),
                                         fillcolor = get_rgba(colore = dict_colori[i], trasparenza = 0.7)))
-        figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         st.plotly_chart(figure)
 
     def grafico_controvalore(self) -> None:
@@ -760,7 +760,7 @@ class DashboardLazy:
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})",
                                         line_color = get_rgba(colore = dict_colori[i], trasparenza = 0.5),
                                         fillcolor = get_rgba(colore = dict_colori[i], trasparenza = 0.7)))
-        figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         st.plotly_chart(figure)
 
     def grafico_correlazione(self) -> None:
