@@ -291,7 +291,7 @@ class DashboardPAC:
         figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, width = 1000,
                                        xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis = {'title': {'text': 'Rendimento (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
-                                       yaxis2 = {'title': {'text': 'DD portafoglio (%)', 'font': {'size': 20, 'color': 'lime'}},
+                                       yaxis2 = {'title': {'text': 'DD portafoglio (%)', 'font': {'size': 20, 'color': 'white'}},
                                                  'tickfont': {'size': 16, 'color': 'lime'}, 'range': [dd.min()*100*1.05, 0], 'zeroline': False,
                                                  'tickvals': list(range(int(dd.min()*100)//5*5, 0, 5))}))
         for i, etf in enumerate(self.list_etf):
