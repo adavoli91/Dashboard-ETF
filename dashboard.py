@@ -466,6 +466,69 @@ class DashboardLazy:
         self.ticks = ticks
         self.ticktext = ticktext
 
+    def calcola_tir(self, flussi: pd.Series) -> float:
+        '''
+        Funzione per calcolare il tasso interno di rendimento (TIR) annuo di una serie di flussi di cassa.
+
+        Args:
+            flussi: Serie dei flussi di cassa (negativi gli esborsi, positivi gli incassi), con le date come indice.
+
+        Returns:
+            tir: TIR annuo.
+        '''
+        anni = ((flussi.index - flussi.index[0]).days/365.25).to_numpy()
+        van = lambda r: (flussi.to_numpy()/(1 + r)**anni).sum()
+        # bisezione: il VAN decresce al crescere del tasso
+        r_min, r_max = -0.99, 10
+        for _ in range(200):
+            tir = (r_min + r_max)/2
+            if van(tir) > 0:
+                r_min = tir
+            else:
+                r_max = tir
+        return tir
+
+    def tabella_sintesi(self) -> None:
+        '''
+        Funzione per mostrare la tabella di sintesi del portafoglio.
+
+        Args: None.
+
+        Returns: None.
+        '''
+        df_comp = self.df_comp.copy()
+        df_prezzi = self.df_prezzi.copy()
+        df_contr_hist = self.df_contr_hist.copy()
+        df_pmc_hist = self.df_pmc_hist.copy()
+        df_comp_hist = self.df_comp_hist.copy()
+        dd = self.dd.copy()
+        rend = self.rend.copy()
+        # valori all'ultima data
+        controvalore = df_contr_hist.iloc[-1].sum()
+        capitale = (df_pmc_hist*df_comp_hist).iloc[-1].sum()
+        guadagno = controvalore - capitale
+        guadagno_perc = guadagno/capitale*100
+        # flussi di cassa: acquisti negativi, vendite positive, controvalore finale positivo
+        quote = df_comp.diff().fillna(df_comp)
+        flussi = -(quote*df_prezzi).fillna(0).sum(axis = 1)
+        flussi = pd.concat((flussi[flussi != 0], pd.Series({df_contr_hist.index[-1]: controvalore}))).groupby(level = 0).sum()
+        tir = self.calcola_tir(flussi)*100
+        # volatilità annua
+        volatilita = rend.pct_change().std()*np.sqrt(252)*100
+        # tempo di recupero massimo
+        t_rec = int(dd.index[np.where(dd >= 0)[0]].diff().days.max())
+        t_ultimo_picco = int((dd.index[-1] - dd[dd >= 0].index[-1]).days)
+        t_rec = max(t_rec, t_ultimo_picco)
+        # DD medio esclusi gli zeri
+        dd_medio = dd[dd < 0].mean()
+        #
+        df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
+                                                  'DD medio', 'DD massimo', 'Tempo di recupero massimo'],
+                                   'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
+                                              f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{volatilita:.1f}%', f'{dd.iloc[-1]*100:.1f}%', f'{dd_medio*100:.1f}%',
+                                              f'{dd.min()*100:.1f}%', f'{t_rec} giorni' + ('' if t_ultimo_picco != t_rec else ' (in corso)')]})
+        st.dataframe(df_sintesi, hide_index = True)
+
     def grafico_rendimento(self) -> None:
         '''
         Funzione per fare il grafico del rendimento del portafoglio.
@@ -525,6 +588,32 @@ class DashboardLazy:
             figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*100)[etf],
                                         name = f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})", line_color = dict_colori[i]))
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        st.plotly_chart(figure)
+
+    def grafico_guadagno_etf(self) -> None:
+        '''
+        Funzione per fare il grafico della guadagno in € di ogni strumento del portafoglio.
+
+        Args: None.
+
+        Returns: None.
+        '''
+        df_leg = self.df_leg.copy()
+        df_hist = self.df_hist.copy()
+        df_pmc_hist = self.df_pmc_hist.copy()
+        df_comp_hist = self.df_comp_hist.copy()
+        # guadagno latente all'ultima data
+        plusv = ((df_hist - df_pmc_hist)*df_comp_hist).iloc[-1]
+        #
+        dict_colori = {0: 'red', 1: 'blue', 2: 'lime', 3: 'magenta', 4: 'cyan',  5: 'purple', 6: 'orange'}
+        #
+        figure = go.Figure()
+        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', showlegend = False, width = 1000, separators = ',.',
+                                       xaxis = {'tickfont': {'size': 16}},
+                                       yaxis = {'title': {'text': 'Guadagno [€]', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
+        figure.add_trace(go.Bar(x = [f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})" for etf in self.list_etf],
+                                y = plusv[self.list_etf], marker_color = [dict_colori[i] for i in range(len(self.list_etf))],
+                                texttemplate = '%{y:,.0f} €', textposition = 'outside', textfont = {'size': 16}))
         st.plotly_chart(figure)
 
     def grafico_allocazione(self) -> None:
@@ -606,95 +695,6 @@ class DashboardLazy:
                                     colorscale = 'Spectral_r', zmin = -1, zmax = 1,
                                     colorbar = {'title': {'text': 'Correlazione', 'font': {'size': 16}}, 'tickfont': {'size': 14}}, xgap = 1, ygap = 1))
         st.plotly_chart(figure)
-
-    def calcola_tir(self, flussi: pd.Series) -> float:
-        '''
-        Funzione per calcolare il tasso interno di rendimento (TIR) annuo di una serie di flussi di cassa.
-
-        Args:
-            flussi: Serie dei flussi di cassa (negativi gli esborsi, positivi gli incassi), con le date come indice.
-
-        Returns:
-            tir: TIR annuo.
-        '''
-        anni = ((flussi.index - flussi.index[0]).days/365.25).to_numpy()
-        van = lambda r: (flussi.to_numpy()/(1 + r)**anni).sum()
-        # bisezione: il VAN decresce al crescere del tasso
-        r_min, r_max = -0.99, 10
-        for _ in range(200):
-            tir = (r_min + r_max)/2
-            if van(tir) > 0:
-                r_min = tir
-            else:
-                r_max = tir
-        return tir
-
-    def tabella_sintesi(self) -> None:
-        '''
-        Funzione per mostrare la tabella di sintesi del portafoglio.
-
-        Args: None.
-
-        Returns: None.
-        '''
-        df_comp = self.df_comp.copy()
-        df_prezzi = self.df_prezzi.copy()
-        df_contr_hist = self.df_contr_hist.copy()
-        df_pmc_hist = self.df_pmc_hist.copy()
-        df_comp_hist = self.df_comp_hist.copy()
-        dd = self.dd.copy()
-        rend = self.rend.copy()
-        # valori all'ultima data
-        controvalore = df_contr_hist.iloc[-1].sum()
-        capitale = (df_pmc_hist*df_comp_hist).iloc[-1].sum()
-        guadagno = controvalore - capitale
-        guadagno_perc = guadagno/capitale*100
-        # flussi di cassa: acquisti negativi, vendite positive, controvalore finale positivo
-        quote = df_comp.diff().fillna(df_comp)
-        flussi = -(quote*df_prezzi).fillna(0).sum(axis = 1)
-        flussi = pd.concat((flussi[flussi != 0], pd.Series({df_contr_hist.index[-1]: controvalore}))).groupby(level = 0).sum()
-        tir = self.calcola_tir(flussi)*100
-        # volatilità annua
-        volatilita = rend.pct_change().std()*np.sqrt(252)*100
-        # tempo di recupero massimo
-        t_rec = int(dd.index[np.where(dd >= 0)[0]].diff().days.max())
-        t_ultimo_picco = int((dd.index[-1] - dd[dd >= 0].index[-1]).days)
-        t_rec = max(t_rec, t_ultimo_picco)
-        # DD medio esclusi gli zeri
-        dd_medio = dd[dd < 0].mean()
-        #
-        df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
-                                                  'DD medio', 'DD massimo', 'Tempo di recupero massimo'],
-                                   'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
-                                              f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{volatilita:.1f}%', f'{dd.iloc[-1]*100:.1f}%', f'{dd_medio*100:.1f}%',
-                                              f'{dd.min()*100:.1f}%', f'{t_rec} giorni' + ('' if t_ultimo_picco != t_rec else ' (in corso)')]})
-        st.dataframe(df_sintesi, hide_index = True)
-
-    def grafico_guadagno_etf(self) -> None:
-        '''
-        Funzione per fare il grafico della guadagno in euro di ogni strumento del portafoglio.
-
-        Args: None.
-
-        Returns: None.
-        '''
-        df_leg = self.df_leg.copy()
-        df_hist = self.df_hist.copy()
-        df_pmc_hist = self.df_pmc_hist.copy()
-        df_comp_hist = self.df_comp_hist.copy()
-        # guadagno latente all'ultima data
-        plusv = ((df_hist - df_pmc_hist)*df_comp_hist).iloc[-1]
-        #
-        dict_colori = {0: 'red', 1: 'blue', 2: 'lime', 3: 'magenta', 4: 'cyan',  5: 'purple', 6: 'orange'}
-        #
-        figure = go.Figure()
-        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', showlegend = False, width = 1000, separators = ',.',
-                                       xaxis = {'tickfont': {'size': 16}},
-                                       yaxis = {'title': {'text': 'Guadagno [€]', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
-        figure.add_trace(go.Bar(x = [f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})" for etf in self.list_etf],
-                                y = plusv[self.list_etf], marker_color = [dict_colori[i] for i in range(len(self.list_etf))],
-                                texttemplate = '%{y:,.0f} €', textposition = 'outside', textfont = {'size': 16}))
-        st.plotly_chart(figure)
     
     def main(self) -> None:
         '''
@@ -752,15 +752,15 @@ class DashboardLazy:
             # produci grafici
             st.header('Rendimento del portafoglio')
             self.grafico_rendimento()
-            st.header('Rendimento degli strumenti in portafoglio')
+            st.header('Rendimento per strumento')
             self.grafico_rendimento_etf()
-            st.header('Guadagno degli strumenti in portafoglio')
+            st.header('Guadagno per strumento')
             self.grafico_guadagno_etf()
-            st.header('Allocazione per strumento del portafoglio')
+            st.header('Allocazione percentuale per strumento')
             self.grafico_allocazione()
-            st.header('Controvalore degli strumenti in portafoglio')
+            st.header('Controvalore per strumento')
             self.grafico_controvalore()
-            st.header('Correlazione degli strumenti in portafoglio')
+            st.header('Correlazione fra gli strumenti')
             self.grafico_correlazione()
 
 if __name__ == '__main__':
