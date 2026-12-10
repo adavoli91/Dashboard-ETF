@@ -660,7 +660,7 @@ class DashboardLazy:
             self.grafico_allocazione()
             st.header('Controvalore degli strumenti in portafoglio')
             self.grafico_controvalore()
-            st.header('Correlazione degli strumetni in portafoglio')
+            st.header('Correlazione degli strumenti in portafoglio')
             self.grafico_correlazione()
 
 if __name__ == '__main__':
