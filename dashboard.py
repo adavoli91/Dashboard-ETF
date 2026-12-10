@@ -422,8 +422,30 @@ class DashboardLazy:
         self.df_contr_hist = df_hist*df_comp_hist
         # peso storico di ogni strumento
         self.df_pesi_hist = (df_pmc_hist*df_comp_hist)/(df_pmc_hist*df_comp_hist).sum(axis = 1).values.reshape(-1, 1)
-        #
+        # prezzo medio di carico storico di ogni strumento
         self.df_pmc_hist = df_pmc_hist
+        # numero di quote nello storico di ogni strumento
+        self.df_comp_hist = df_comp_hist
+
+    def calcola_dd_portafoglio(self) -> None:
+        '''
+        Funzione per calolare il DD del portafoglio nel corso del tempo.
+
+        Args: None.
+
+        Returns: None.
+        '''
+        df_hist = self.df_hist
+        df_comp_hist = self.df_comp_hist
+        # rendimento rispetto al giorno precedente, con le quote del giorno precedente
+        valore_attuale = (df_hist*df_comp_hist.shift(1)).sum(axis = 1)
+        valore_prec = (df_hist.shift(1)*df_comp_hist.shift(1)).sum(axis = 1)
+        # rendimento giornaliero
+        rend = (valore_attuale - valore_prec)/valore_prec
+        # rendimento cumulato
+        rend = (1 + rend).cumprod()
+        # DD
+        self.dd = ((rend - rend.cummax())/rend.cummax())
 
     def tick_plot(self) -> None:
         '''
@@ -454,6 +476,7 @@ class DashboardLazy:
         df_pmc_hist = self.df_pmc_hist.copy()
         df_hist = self.df_hist.copy()
         df_contr_hist = self.df_contr_hist.copy()
+        dd = self.dd
         ticks = self.ticks.copy()
         ticktext = self.ticktext.copy()
         #
@@ -462,13 +485,14 @@ class DashboardLazy:
                                     xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                     yaxis1 = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'}},
                                     yaxis2 = {'title': {'text': 'Controvalore portafoglio [€]', 'font': {'size': 20, 'color': 'rgba(255, 0, 0, 0.5)'}},
-                                                'tickfont': {'size': 16, 'color': 'rgba(255, 0, 0, 0.5)'}, 'overlaying': 'y', 'side': 'right'},
-                                    yaxis3 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'}}))
+                                              'tickfont': {'size': 16, 'color': 'rgba(255, 0, 0, 0.5)'}, 'overlaying': 'y', 'side': 'right', 'showgrid': False},
+                                    yaxis3 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'},
+                                              'range': [dd.min()*100*1.05, 0], 'zeroline': False, 'tickvals': list(range(int(dd.min()*100)//2*2, 0, 2))}))
         figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*df_pesi_hist*100).sum(axis = 1), line_color = 'lime'), row = 1, col = 1)
         figure.add_trace(go.Scatter(x = df_contr_hist.index, y = df_contr_hist.sum(axis = 1), line_color = 'red', yaxis = 'y2', opacity = 0.5), row = 1, col = 1, secondary_y = True)
-        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = (df_contr_hist.sum(axis = 1) - df_contr_hist.sum(axis = 1).cummax())/df_contr_hist.sum(axis = 1).cummax()*100,
+        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = dd*100,
                                     line_color = 'lime'), row = 2, col = 1)
-        figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         #
         st.plotly_chart(figure)
 
@@ -623,6 +647,8 @@ class DashboardLazy:
             self.ottieni_dati_storici()
             # calcola composizione del portafoglio e pesi
             self.calcola_composizione_pesi()
+            # calcola DD del portafoglio
+            self.calcola_dd_portafoglio()
             # ottieni tick per grafici
             self.tick_plot()
             # produci grafici
