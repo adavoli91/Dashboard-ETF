@@ -665,7 +665,7 @@ class DashboardLazy:
         #
         df_sintesi = pd.DataFrame({'Indicatore': ['Controvalore', 'Capitale investito', 'Guadagno', 'Guadagno (%)', 'TIR', 'Volatilità annua', 'DD attuale',
                                                   'DD medio', 'DD massimo', 'Tempo di recupero massimo'],
-                                   'Valore': [f'{controvalore:,.2f} €'.replace(',', ''), f'{capitale:,.2f} €'.replace(',', ''), f'{guadagno:,.2f} €'.replace(',', ''),
+                                   'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
                                               f'{guadagno_perc:.2f}%', f'{tir:.1f}%', f'{volatilita:.2f}%', f'{dd.iloc[-1]*100:.1f}%', f'{dd_medio*100:.1f}%',
                                               f'{dd.min()*100:.1f}%', f'{t_rec} giorni' + ('' if t_ultimo_picco != t_rec else ' (in corso)')]})
         st.dataframe(df_sintesi, hide_index = True)
