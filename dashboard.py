@@ -613,16 +613,16 @@ class DashboardLazy:
         df_pmc_hist = self.df_pmc_hist.copy()
         df_comp_hist = self.df_comp_hist.copy()
         dd = self.dd.copy()
-        twr = self.twr.copy()
+        rend = self.rend.copy()
         # valori all'ultima data
         controvalore = df_contr_hist.iloc[-1].sum()
         capitale = (df_pmc_hist*df_comp_hist).iloc[-1].sum()
         plusvalenza = controvalore - capitale
         rendimento = plusvalenza/capitale*100
         # indicatori time-weighted
-        anni = (twr.index[-1] - twr.index[0]).days/365.25
-        cagr = (twr.iloc[-1]**(1/anni) - 1)*100
-        volatilita = twr.pct_change().std()*252**0.5*100
+        anni = (rend.index[-1] - rend.index[0]).days/365.25
+        cagr = (rend.iloc[-1]**(1/anni) - 1)*100
+        volatilita = rend.pct_change().std()*252**0.5*100
         # formattazione
         euro = lambda x: f"{x:,.0f} €".replace(',', '.')
         perc = lambda x: f"{x:.2f}%".replace('.', ',')
