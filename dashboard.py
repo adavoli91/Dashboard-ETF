@@ -548,7 +548,7 @@ class DashboardLazy:
         dict_colori = {0: 'red', 1: 'blue', 2: 'lime', 3: 'magenta', 4: 'cyan',  5: 'purple', 6: 'orange'}
         #
         figure = go.Figure()
-        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}},
+        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}, 'traceorder': 'normal'},
                                        xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis1 = {'title': {'text': 'Allocazione per strumento (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
         for i, etf in enumerate(self.list_etf):
@@ -576,8 +576,8 @@ class DashboardLazy:
         dict_colori = {0: 'red', 1: 'blue', 2: 'lime', 3: 'magenta', 4: 'cyan',  5: 'purple', 6: 'orange'}
         #
         figure = go.Figure()
-        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, width = 1000,
-                                       xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
+        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}, 'traceorder': 'normal'},
+                                       width = 1000, xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
                                        yaxis1 = {'title': {'text': 'Controvalore per strumento (%)', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
         for i, etf in enumerate(self.list_etf):
             figure.add_trace(go.Scatter(x = df_pesi_hist.index, y = df_contr_hist[etf]/df_contr_hist.sum(axis = 1).values*100, stackgroup = 'one',
@@ -597,14 +597,17 @@ class DashboardLazy:
         '''
         df_leg = self.df_leg.copy()
         df_hist = self.df_hist.copy()
+        # solo triangolo inferiore, senza diagonale (prima riga e ultima colonna restano vuote e si tolgono)
+        corr = df_hist.pct_change().corr()
+        corr = corr.where(np.tril(np.ones(corr.shape, dtype = bool), k = -1)).iloc[1:, :-1]
         #
         figure = go.Figure()
         figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', legend = {'font': {'size': 14}}, height = 700,
-                                       xaxis = {'tickfont': {'size': 16}, 'tickangle': -90},
-                                       yaxis1 = {'tickfont': {'size': 16}, 'autorange': 'reversed'}))
-        figure.add_trace(go.Heatmap(x = [f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})" for etf in df_hist.columns],
-                                    y = [f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})" for etf in df_hist.columns], z = df_hist.pct_change().corr(),
-                                    text = df_hist.pct_change().corr().values, texttemplate = '%{text:.3f}', textfont = {'size': 15, 'color': 'black'},
+                                       xaxis = {'tickfont': {'size': 16}, 'tickangle': -90, 'showgrid': False},
+                                       yaxis1 = {'tickfont': {'size': 16}, 'autorange': 'reversed', 'showgrid': False}))
+        figure.add_trace(go.Heatmap(x = [f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})" for etf in corr.columns],
+                                    y = [f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})" for etf in corr.index], z = corr,
+                                    text = corr.map(lambda v: f'{v:.3f}' if pd.notna(v) else ''), texttemplate = '%{text}', textfont = {'size': 15, 'color': 'black'},
                                     colorscale = 'Spectral_r', zmin = -1, zmax = 1,
                                     colorbar = {'title': {'text': 'Correlazione', 'font': {'size': 16}}, 'tickfont': {'size': 14}}, xgap = 1, ygap = 1))
         st.plotly_chart(figure)
@@ -644,6 +647,32 @@ class DashboardLazy:
         col[1].metric('Volatilità annua', perc(volatilita))
         col[2].metric('DD attuale', perc(dd.iloc[-1]*100))
         col[3].metric('DD massimo', perc(dd.min()*100))
+
+    def grafico_plusvalenza_etf(self) -> None:
+        '''
+        Funzione per fare il grafico della plusvalenza in euro di ogni strumento del portafoglio.
+
+        Args: None.
+
+        Returns: None.
+        '''
+        df_leg = self.df_leg.copy()
+        df_hist = self.df_hist.copy()
+        df_pmc_hist = self.df_pmc_hist.copy()
+        df_comp_hist = self.df_comp_hist.copy()
+        # plusvalenza latente all'ultima data
+        plusv = ((df_hist - df_pmc_hist)*df_comp_hist).iloc[-1]
+        #
+        dict_colori = {0: 'red', 1: 'blue', 2: 'lime', 3: 'magenta', 4: 'cyan',  5: 'purple', 6: 'orange'}
+        #
+        figure = go.Figure()
+        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', showlegend = False, width = 1000, separators = ',.',
+                                       xaxis = {'tickfont': {'size': 16}},
+                                       yaxis = {'title': {'text': 'Plusvalenza [€]', 'font': {'size': 20}}, 'tickfont': {'size': 16}}))
+        figure.add_trace(go.Bar(x = [f"{etf} ({df_leg.loc[df_leg['ISIN'] == etf, 'Ticker'].values[0]})" for etf in self.list_etf],
+                                y = plusv[self.list_etf], marker_color = [dict_colori[i] for i in range(len(self.list_etf))],
+                                texttemplate = '%{y:,.0f} €', textposition = 'outside', textfont = {'size': 16}))
+        st.plotly_chart(figure)
     
     def main(self) -> None:
         '''
@@ -703,6 +732,8 @@ class DashboardLazy:
             self.grafico_rendimento()
             st.header('Rendimento degli strumenti in portafoglio')
             self.grafico_rendimento_etf()
+            st.header('Plusvalenza degli strumenti in portafoglio')
+            self.grafico_plusvalenza_etf()
             st.header('Allocazione per strumento del portafoglio')
             self.grafico_allocazione()
             st.header('Controvalore degli strumenti in portafoglio')
