@@ -611,7 +611,7 @@ class DashboardLazy:
         t_rec_max = max(t_rec_max, t_ultimo_picco)
         # tempo di recuper medio
         t_rec_med = dd.groupby((dd >= 0).cumsum()).idxmin() - dd.groupby((dd >= 0).cumsum()).idxmax()
-        t_rec_med = t_rec_med[t_rec_med.dt.days > 0].mean()
+        t_rec_med = t_rec_med[t_rec_med.dt.days > 0].mean().dt.days
         # DD medio esclusi gli zeri
         dd_medio = dd[dd < 0].mean()
         #
@@ -619,7 +619,7 @@ class DashboardLazy:
                                                   'DD medio', 'DD massimo', 'Tempo di recupero massimo', 'Tempo di recupero medio', 'Anni trascorsi'],
                                    'Valore': [f'{controvalore:,.2f} €'.replace(',', ' '), f'{capitale:,.2f} €'.replace(',', ' '), f'{guadagno:,.2f} €'.replace(',', ' '),
                                               f'{guadagno_perc:.1f}%', f'{tir:.1f}%', f'{volatilita:.1f}%', f'{dd.iloc[-1]*100:.1f}% ({t_ultimo_picco} giorni)',
-                                              f'{dd_medio*100:.1f}%', f'{dd.min()*100:.1f}%', f'{t_rec_max} giorni', f'{t_rec_med} giorni',
+                                              f'{dd_medio*100:.1f}%', f'{dd.min()*100:.1f}%', f'{t_rec_max} giorni', f'{t_rec_med:.0f} giorni',
                                               f'{df_contr_hist.index[[0, -1]].diff().dropna().days[0]/365.25:.1f}']})
         st.dataframe(df_sintesi, hide_index = True)
 
