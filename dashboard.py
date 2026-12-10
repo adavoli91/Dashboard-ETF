@@ -457,17 +457,19 @@ class DashboardLazy:
         ticks = self.ticks.copy()
         ticktext = self.ticktext.copy()
         #
-        figure = make_subplots()
-        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, template = 'plotly_dark', showlegend = False, width = 1000,
-                                       xaxis = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
-                                       yaxis1 = {'title': {'text': 'Controvalore portafoglio [€]', 'font': {'size': 20, 'color': 'lime'}},
-                                                 'tickfont': {'size': 16, 'color': 'lime'}},
-                                       yaxis2 = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20, 'color': 'red'}},
-                                                 'tickfont': {'size': 16, 'color': 'red'}, 'overlaying': 'y', 'side': 'right'}))
-        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = df_contr_hist.sum(axis = 1), line_color = 'lime'))
-        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*df_pesi_hist*100).sum(axis = 1), line_color = 'red',
-                                    yaxis = 'y2'))
+        figure = make_subplots(rows = 2, cols = 1, shared_xaxes = True, vertical_spacing = 0, row_heights = [0.67, 0.33], specs = [[{'secondary_y': True}], [{}]])
+        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, width = 1000, template = 'plotly_dark', showlegend = False,
+                                    xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
+                                    yaxis1 = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'}},
+                                    yaxis2 = {'title': {'text': 'Controvalore portafoglio [€]', 'font': {'size': 20, 'color': 'rgba(255, 0, 0, 0.5)'}},
+                                                'tickfont': {'size': 16, 'color': 'rgba(255, 0, 0, 0.5)'}, 'overlaying': 'y', 'side': 'right'},
+                                    yaxis3 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'}}))
+        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*df_pesi_hist*100).sum(axis = 1), line_color = 'lime'), row = 1, col = 1)
+        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = df_contr_hist.sum(axis = 1), line_color = 'red', yaxis = 'y2', opacity = 0.5), row = 1, col = 1, secondary_y = True)
+        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = (df_contr_hist.sum(axis = 1) - df_contr_hist.sum(axis = 1).cummax())/df_contr_hist.sum(axis = 1).cummax()*100,
+                                    line_color = 'lime'), row = 2, col = 1)
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext)
+        #
         st.plotly_chart(figure)
 
     def grafico_rendimento_etf(self) -> None:
