@@ -401,8 +401,9 @@ class DashboardPAC:
             self.pivot_versamenti()
             # ottieni dati storici
             self.ottieni_dati_storici()
-            # calcola rendimenti
             self.calcola_rendimenti()
+            # calcola DD del portafoglio
+            self.calcola_dd_portafoglio()
             # ottieni tick per grafici
             self.tick_plot()
             st.header('Sintesi')
