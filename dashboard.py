@@ -478,21 +478,29 @@ class DashboardLazy:
         df_hist = self.df_hist.copy()
         df_contr_hist = self.df_contr_hist.copy()
         dd = self.dd
+        twr = self.twr
         ticks = self.ticks.copy()
         ticktext = self.ticktext.copy()
         #
         figure = make_subplots(rows = 2, cols = 1, shared_xaxes = True, vertical_spacing = 0, row_heights = [0.67, 0.33], specs = [[{'secondary_y': True}], [{}]])
-        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, width = 1000, template = 'plotly_dark', showlegend = False,
+        figure.update_layout(go.Layout(margin = {'l': 20, 't': 20, 'r': 20, 'b': 20}, width = 1000, template = 'plotly_dark',
+                                    legend = {'font': {'size': 14}, 'x': 0.01, 'y': 0.99, 'bgcolor': 'rgba(0, 0, 0, 0)'},
                                     xaxis2 = {'title': {'text': 'Data', 'font': {'size': 20}}, 'tickfont': {'size': 16}},
-                                    yaxis1 = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'}},
+                                    yaxis1 = {'title': {'text': 'Rendimento portafoglio (%)', 'font': {'size': 20, 'color': 'white'}}, 'tickfont': {'size': 16, 'color': 'white'}},
                                     yaxis2 = {'title': {'text': 'Controvalore portafoglio [€]', 'font': {'size': 20, 'color': 'rgba(255, 0, 0, 0.5)'}},
-                                              'tickfont': {'size': 16, 'color': 'rgba(255, 0, 0, 0.5)'}, 'overlaying': 'y', 'side': 'right', 'showgrid': False},
-                                    yaxis3 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'lime'}}, 'tickfont': {'size': 16, 'color': 'lime'},
-                                              'range': [dd.min()*100*1.05, 0], 'zeroline': False, 'tickvals': list(range(int(dd.min()*100)//2*2, 0, 2))}))
-        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*df_pesi_hist*100).sum(axis = 1), line_color = 'lime'), row = 1, col = 1)
-        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = df_contr_hist.sum(axis = 1), line_color = 'red', yaxis = 'y2', opacity = 0.5), row = 1, col = 1, secondary_y = True)
+                                                'tickfont': {'size': 16, 'color': 'rgba(255, 0, 0, 0.5)'}, 'overlaying': 'y', 'side': 'right',
+                                                'showgrid': False},
+                                    yaxis3 = {'title': {'text': 'DD (%)', 'font': {'size': 20, 'color': 'white'}}, 'tickfont': {'size': 16, 'color': 'white'},
+                                              'range': [dd.min()*100*1.05, 0], 'zeroline': False,
+                                              'tickvals': list(range(int(dd.min()*100)//2*2, 0, 2))}))
+        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = ((df_hist - df_pmc_hist)/df_pmc_hist*df_pesi_hist*100).sum(axis = 1), line_color = 'white',
+                                    name = 'Su prezzo di carico'), row = 1, col = 1)
+        figure.add_trace(go.Scatter(x = twr.index, y = (twr - 1)*100, line = {'color': 'gold', 'dash': 'dot'},
+                                    name = 'Time-weighted'), row = 1, col = 1)
+        figure.add_trace(go.Scatter(x = df_contr_hist.index, y = df_contr_hist.sum(axis = 1), line_color = 'red', yaxis = 'y2', opacity = 0.5,
+                                    showlegend = False), row = 1, col = 1, secondary_y = True)
         figure.add_trace(go.Scatter(x = df_contr_hist.index, y = dd*100,
-                                    line_color = 'lime'), row = 2, col = 1)
+                                    line_color = 'white', showlegend = False), row = 2, col = 1)
         figure.update_xaxes(tickvals = ticks, ticktext = ticktext, showgrid = True)
         #
         st.plotly_chart(figure)
